@@ -8,7 +8,6 @@
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 <script>
 const STORE = 'kanban-todo-v1';
-const OBS = new URLSearchParams(location.search).has('obs');
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function seed() {
@@ -33,7 +32,6 @@ function load() {
 
 document.addEventListener('alpine:init', () => {
   Alpine.data('board', () => ({
-    obs: OBS,
     board: load(),
     drag: null,
     dropPos: null,
@@ -49,23 +47,12 @@ document.addEventListener('alpine:init', () => {
       window.addEventListener('storage', e => {
         if (e.key === STORE) { try { this.board = JSON.parse(e.newValue) || this.board; } catch {} }
       });
-      if (OBS) setInterval(() => {
-        const d = load();
-        if (JSON.stringify(d) !== JSON.stringify(this.board)) this.board = d;
-      }, 1000);
     },
 
     // derived
-    get total() { return this.board.columns.reduce((n, c) => n + c.tasks.length, 0); },
-    get done() { return this.board.columns[2].tasks.length; },
     tag(id) { return this.board.tags.find(t => t.id === id); },
 
     // tasks
-    move(ci, ti, dir) {
-      const from = this.board.columns[ci].tasks;
-      const to = this.board.columns[ci + dir].tasks;
-      to.unshift(from.splice(ti, 1)[0]);
-    },
     del(ci, ti) { this.board.columns[ci].tasks.splice(ti, 1); },
     addTask(ci, e) {
       const v = e.target.value.trim();
@@ -123,7 +110,10 @@ document.addEventListener('alpine:init', () => {
     // tags
     openPicker(task, e) {
       const r = e.currentTarget.getBoundingClientRect();
-      this.pickerPos = {x: Math.min(r.left, innerWidth - 170), y: r.bottom + 4};
+      const h = 24 + this.board.tags.length * 26;   // rough height of the popup
+      const below = r.bottom + 4;
+      const y = below + h > innerHeight ? Math.max(4, r.top - h - 4) : below;
+      this.pickerPos = {x: Math.max(4, Math.min(r.left, innerWidth - 170)), y};
       this.picker = task;
     },
     hasTag(task, id) { return !!task && task.tags.includes(id); },
@@ -145,15 +135,10 @@ document.addEventListener('alpine:init', () => {
 });
 </script>
 </head>
-<body x-data="board" :class="{obs}" x-cloak>
+<body x-data="board" x-cloak>
 <div id="app">
   <header>
     <input id="title" x-model="board.title" spellcheck="false" :size="Math.max(6, board.title.length)">
-    <span id="titleText" x-text="board.title"></span>
-    <div id="progress">
-      <div class="bar"><i :style="{width: total ? (done / total * 100) + '%' : '0'}"></i></div>
-      <div id="count" x-text="done + ' / ' + total + ' done'"></div>
-    </div>
     <button id="tagsBtn" @click="$refs.tagdlg.showModal()">Tags</button>
   </header>
 
@@ -164,29 +149,28 @@ document.addEventListener('alpine:init', () => {
 
         <template x-for="(task, ti) in col.tasks" :key="task.id">
           <div class="task" :class="[dropClass(ci, ti), drag && drag.ci === ci && drag.ti === ti ? 'dragging' : '']"
-               :draggable="!obs"
+               draggable="true"
                @dragstart="dragStart($event, ci, ti)"
                @dragover="overTask($event, ci, ti)"
                @drop.prevent.stop="drop()"
                @dragend="dragEnd()">
             <div class="row">
               <input class="name editable" :value="task.name" @change="rename(task, $event)">
-              <span class="name" x-show="obs" x-text="task.name"></span>
-              <button class="editable" x-show="!obs" @click="del(ci, ti)" title="Delete">×</button>
+              <button class="editable" @click="del(ci, ti)" title="Delete">×</button>
             </div>
             <div class="tags">
               <template x-for="id in task.tags" :key="id">
                 <span class="tag" :style="'--c:' + (tag(id)||{}).color">
                   <span x-text="(tag(id)||{}).name"></span>
-                  <button class="editable" x-show="!obs" @click="removeTag(task, id)">×</button>
+                  <button class="editable" @click="removeTag(task, id)">×</button>
                 </span>
               </template>
-              <button class="editable" x-show="!obs" @click.stop="openPicker(task, $event)" title="Assign tags">+</button>
+              <button class="editable" @click.stop="openPicker(task, $event)" title="Assign tags">+</button>
             </div>
           </div>
         </template>
 
-        <input class="add editable" x-show="!obs" placeholder="+ task" @keydown.enter="addTask(ci, $event)">
+        <input class="add editable" placeholder="+ task" @keydown.enter="addTask(ci, $event)">
       </section>
     </template>
   </div>

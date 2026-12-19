@@ -78,35 +78,6 @@ header {
   background: #ffffff0a;
 }
 
-/* Progress bar (OBS view only) */
-
-#progress {
-  flex: 1;
-  min-width: 120px;
-  display: none;
-}
-
-.bar {
-  height: 6px;
-  background: var(--line);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
-  transition: width 0.2s;
-}
-
-#count {
-  font-size: 10px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
 #tagsBtn {
   margin-left: auto;
   border: 1px solid var(--line);
@@ -231,6 +202,24 @@ header {
 
 /* ---------- Tag manager dialog ---------- */
 
+dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  width: 320px;
+}
+
+dialog::backdrop {
+  background: #0008;
+}
+
+dialog h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
 #tagdlg {
   position: fixed;
   inset: 0;
@@ -280,13 +269,8 @@ header {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px;
-  display: none;
   z-index: 10;
   min-width: 150px;
-}
-
-.picker.open {
-  display: block;
 }
 
 .picker label {
@@ -295,82 +279,4 @@ header {
   gap: 8px;
   padding: 3px 0;
   cursor: pointer;
-}
-
-/* ---------- OBS view: compact, read-only ---------- */
-
-.only-obs {
-  display: none;
-}
-
-body.obs {
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-body.obs #app {
-  max-width: none;
-  padding: 6px;
-}
-
-body.obs #progress {
-  display: block;
-}
-
-body.obs .editable,
-body.obs .add,
-body.obs #tagsBtn,
-body.obs .tag button,
-body.obs #title {
-  display: none !important;
-}
-
-body.obs .only-obs {
-  display: block;
-}
-
-body.obs #titleText {
-  display: block;
-  font-size: 16px;
-  font-weight: 700;
-  flex: 0 1 auto;
-}
-
-body.obs .board {
-  gap: 6px;
-}
-
-body.obs .col {
-  flex-basis: 160px;
-  padding: 6px;
-  border-radius: 8px;
-}
-
-body.obs .col h2 {
-  font-size: 10px;
-  margin-bottom: 3px;
-}
-
-body.obs .task {
-  padding: 3px 0;
-  cursor: default;
-}
-
-body.obs .name {
-  font-size: 12px;
-}
-
-body.obs .tags {
-  gap: 0 6px;
-  margin: 1px 0 0 2px;
-}
-
-body.obs .tag {
-  font-size: 10px;
-  gap: 4px;
-}
-
-body.obs .tag::before {
-  width: 6px;
-  height: 6px;
 }
