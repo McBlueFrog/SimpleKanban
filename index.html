@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<script>
+const STORE = 'kanban-todo-v1';
+const OBS = new URLSearchParams(location.search).has('obs');
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function seed() {
+  const work = uid(), home = uid();
+  return {
+    title: 'My Board',
+    tags: [{id: work, name: 'Work', color: '#4c8dff'}, {id: home, name: 'Home', color: '#22c55e'}],
+    columns: [
+      {name: 'To do', tasks: [
+        {id: uid(), name: 'First task', tags: [work]},
+        {id: uid(), name: 'Another task', tags: [work, home]},
+      ]},
+      {name: 'In progress', tasks: []},
+      {name: 'Done', tasks: []},
+    ]
+  };
+}
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || seed(); }
+  catch { return seed(); }
+}
+
+document.addEventListener('alpine:init', () => {
+  Alpine.data('board', () => ({
+    obs: OBS,
+    board: load(),
+    drag: null,
+    dropPos: null,
+    picker: null,
+    pickerPos: {x: 0, y: 0},
+    newTagName: '',
+    newTagColor: '#4c8dff',
+
+    init() {
+      this.$watch('board', v => {
+        try { localStorage.setItem(STORE, JSON.stringify(v)); } catch {}
+      }, {deep: true});
+      window.addEventListener('storage', e => {
+        if (e.key === STORE) { try { this.board = JSON.parse(e.newValue) || this.board; } catch {} }
+      });
+      if (OBS) setInterval(() => {
+        const d = load();
+        if (JSON.stringify(d) !== JSON.stringify(this.board)) this.board = d;
+      }, 1000);
+    },
+
+    // derived
+    get total() { return this.board.columns.reduce((n, c) => n + c.tasks.length, 0); },
+    get done() { return this.board.columns[2].tasks.length; },
+    tag(id) { return this.board.tags.find(t => t.id === id); },
+
+    // tasks
+    move(ci, ti, dir) {
+      const from = this.board.columns[ci].tasks;
+      const to = this.board.columns[ci + dir].tasks;
+      to.unshift(from.splice(ti, 1)[0]);
+    },
+    del(ci, ti) { this.board.columns[ci].tasks.splice(ti, 1); },
+    addTask(ci, e) {
+      const v = e.target.value.trim();
+      if (!v) return;
+      this.board.columns[ci].tasks.unshift({id: uid(), name: v, tags: []});
+      e.target.value = '';
+    },
+    rename(task, e) {
+      const v = e.target.value.trim();
+      if (v) task.name = v; else e.target.value = task.name;
+    },
+
+    // drag and drop
+    dragStart(e, ci, ti) {
+      this.drag = {ci, ti};
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+    },
+    overTask(e, ci, ti) {
+      if (!this.drag) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = e.currentTarget.getBoundingClientRect();
+      const after = (e.clientY - r.top) > r.height / 2;
+      this.dropPos = {ci, idx: ti + (after ? 1 : 0)};
+    },
+    overCol(e, ci) {
+      if (!this.drag) return;
+      if (e.target.closest('.task')) return;
+      e.preventDefault();
+      this.dropPos = {ci, idx: this.board.columns[ci].tasks.length};
+    },
+    drop() {
+      if (!this.drag || !this.dropPos) return;
+      const {ci: fromCi, ti: fromTi} = this.drag;
+      const {ci: toCi, idx} = this.dropPos;
+      const from = this.board.columns[fromCi].tasks;
+      const to = this.board.columns[toCi].tasks;
+      const [task] = from.splice(fromTi, 1);
+      to.splice(toCi === fromCi && idx > fromTi ? idx - 1 : idx, 0, task);
+      this.drag = null; this.dropPos = null;
+    },
+    dragEnd() { this.drag = null; this.dropPos = null; },
+    dropClass(ci, ti) {
+      if (!this.drag || !this.dropPos) return '';
+      if (this.dropPos.ci !== ci) return '';
+      if (this.dropPos.idx === ti) return 'drop-before';
+      if (this.dropPos.idx === ti + 1) return 'drop-after';
+      return '';
+    },
+    colClass(ci) {
+      return this.drag && this.dropPos && this.dropPos.ci === ci && this.dropPos.idx === this.board.columns[ci].tasks.length
+        ? 'drop-col' : '';
+    },
+
+    // tags
+    openPicker(task, e) {
+      const r = e.currentTarget.getBoundingClientRect();
+      this.pickerPos = {x: Math.min(r.left, innerWidth - 170), y: r.bottom + 4};
+      this.picker = task;
+    },
+    hasTag(task, id) { return !!task && task.tags.includes(id); },
+    toggleTag(task, id, on) {
+      task.tags = on ? [...task.tags, id] : task.tags.filter(z => z !== id);
+    },
+    removeTag(task, id) { task.tags = task.tags.filter(z => z !== id); },
+    addTag() {
+      const n = this.newTagName.trim();
+      if (!n) return;
+      this.board.tags.push({id: uid(), name: n, color: this.newTagColor});
+      this.newTagName = '';
+    },
+    delTag(id) {
+      this.board.tags = this.board.tags.filter(t => t.id !== id);
+      this.board.columns.forEach(c => c.tasks.forEach(t => t.tags = t.tags.filter(z => z !== id)));
+    }
+  }));
+});
+</script>
+</head>
+<body x-data="board" :class="{obs}" x-cloak>
+<div id="app">
+  <header>
+    <input id="title" x-model="board.title" spellcheck="false" :size="Math.max(6, board.title.length)">
+    <span id="titleText" x-text="board.title"></span>
+    <div id="progress">
+      <div class="bar"><i :style="{width: total ? (done / total * 100) + '%' : '0'}"></i></div>
+      <div id="count" x-text="done + ' / ' + total + ' done'"></div>
+    </div>
+    <button id="tagsBtn" @click="$refs.tagdlg.showModal()">Tags</button>
+  </header>
+
+  <div class="board">
+    <template x-for="(col, ci) in board.columns" :key="ci">
+      <section class="col" :class="colClass(ci)" @dragover="overCol($event, ci)" @drop.prevent="drop()">
+        <h2><span x-text="col.name"></span><span x-text="col.tasks.length"></span></h2>
+
+        <template x-for="(task, ti) in col.tasks" :key="task.id">
+          <div class="task" :class="[dropClass(ci, ti), drag && drag.ci === ci && drag.ti === ti ? 'dragging' : '']"
+               :draggable="!obs"
+               @dragstart="dragStart($event, ci, ti)"
+               @dragover="overTask($event, ci, ti)"
+               @drop.prevent.stop="drop()"
+               @dragend="dragEnd()">
+            <div class="row">
+              <input class="name editable" :value="task.name" @change="rename(task, $event)">
+              <span class="name" x-show="obs" x-text="task.name"></span>
+              <button class="editable" x-show="!obs" @click="del(ci, ti)" title="Delete">×</button>
+            </div>
+            <div class="tags">
+              <template x-for="id in task.tags" :key="id">
+                <span class="tag" :style="'--c:' + (tag(id)||{}).color">
+                  <span x-text="(tag(id)||{}).name"></span>
+                  <button class="editable" x-show="!obs" @click="removeTag(task, id)">×</button>
+                </span>
+              </template>
+              <button class="editable" x-show="!obs" @click.stop="openPicker(task, $event)" title="Assign tags">+</button>
+            </div>
+          </div>
+        </template>
+
+        <input class="add editable" x-show="!obs" placeholder="+ task" @keydown.enter="addTask(ci, $event)">
+      </section>
+    </template>
+  </div>
+</div>
+
+<dialog x-ref="tagdlg" @close="$refs.tagdlg.close()">
+  <h3>Tags</h3>
+  <template x-for="tg in board.tags" :key="tg.id">
+    <div class="tagrow">
+      <input style="flex:1;border-color:var(--line)" :value="tg.name" @change="tg.name = $event.target.value.trim() || tg.name">
+      <input class="swatch" type="color" x-model="tg.color">
+      <button @click="delTag(tg.id)" title="Delete tag">×</button>
+    </div>
+  </template>
+  <div class="tagrow" style="margin-top:10px">
+    <input style="flex:1;border-color:var(--line)" placeholder="New tag" x-model="newTagName" @keydown.enter="addTag()">
+    <input class="swatch" type="color" x-model="newTagColor">
+    <button @click="addTag()">Add</button>
+  </div>
+  <div style="text-align:right;margin-top:10px"><button @click="$refs.tagdlg.close()">Close</button></div>
+</dialog>
+
+<div class="picker" x-show="picker" x-cloak
+     :style="'left:' + pickerPos.x + 'px;top:' + pickerPos.y + 'px'"
+     @click.outside="picker = null">
+  <template x-if="picker && !board.tags.length"><small>No tags yet</small></template>
+  <template x-if="picker">
+    <div>
+      <template x-for="tg in board.tags" :key="tg.id">
+        <label>
+          <input type="checkbox" :checked="hasTag(picker, tg.id)" @change="toggleTag(picker, tg.id, $event.target.checked)">
+          <span class="tag" :style="'--c:' + tg.color"><span x-text="tg.name"></span></span>
+        </label>
+      </template>
+    </div>
+  </template>
+</div>
+</body>
+</html>

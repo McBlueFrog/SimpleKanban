@@ -1,0 +1,376 @@
+/* ---------- Palette and base ---------- */
+
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --line: #262a34;
+  --text: #e6e8ee;
+  --muted: #8b90a0;
+  --accent: #4c8dff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+
+button:hover {
+  background: #ffffff14;
+}
+
+input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 4px 6px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--line);
+  background: #00000040;
+}
+
+/* ---------- Page and header ---------- */
+
+#app {
+  padding: 22px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+#title {
+  font-size: 24px;
+  font-weight: 700;
+  flex: 0 1 auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+#title:hover {
+  background: #ffffff0a;
+}
+
+/* Progress bar (OBS view only) */
+
+#progress {
+  flex: 1;
+  min-width: 120px;
+  display: none;
+}
+
+.bar {
+  height: 6px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.2s;
+}
+
+#count {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+#tagsBtn {
+  margin-left: auto;
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+}
+
+/* ---------- Board ---------- */
+
+.board {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  overflow-x: auto;
+}
+
+.col {
+  flex: 0 0 280px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.col h2 {
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ---------- Task cards ---------- */
+
+.task {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  cursor: grab;
+}
+
+.task:first-of-type {
+  border-top: 0;
+}
+
+/* Drag and drop feedback */
+
+.task.dragging {
+  opacity: 0.4;
+}
+
+.task.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.task.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.col.drop-col {
+  outline: 1px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.name[value] {
+  width: 100%;
+}
+
+.add {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px dashed var(--line);
+  padding: 6px 8px;
+}
+
+/* ---------- Tags ---------- */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 4px 0 0 2px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.tag::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.tag span {
+  color: var(--c);
+}
+
+.tag button {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  padding: 0 3px;
+}
+
+/* ---------- Tag manager dialog ---------- */
+
+#tagdlg {
+  position: fixed;
+  inset: 0;
+  background: #0008;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+#tagdlg.open {
+  display: flex;
+}
+
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  width: 320px;
+}
+
+.dialog h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.tagrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+/* ---------- Tag picker popup ---------- */
+
+.picker {
+  position: fixed;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  display: none;
+  z-index: 10;
+  min-width: 150px;
+}
+
+.picker.open {
+  display: block;
+}
+
+.picker label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+/* ---------- OBS view: compact, read-only ---------- */
+
+.only-obs {
+  display: none;
+}
+
+body.obs {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+body.obs #app {
+  max-width: none;
+  padding: 6px;
+}
+
+body.obs #progress {
+  display: block;
+}
+
+body.obs .editable,
+body.obs .add,
+body.obs #tagsBtn,
+body.obs .tag button,
+body.obs #title {
+  display: none !important;
+}
+
+body.obs .only-obs {
+  display: block;
+}
+
+body.obs #titleText {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  flex: 0 1 auto;
+}
+
+body.obs .board {
+  gap: 6px;
+}
+
+body.obs .col {
+  flex-basis: 160px;
+  padding: 6px;
+  border-radius: 8px;
+}
+
+body.obs .col h2 {
+  font-size: 10px;
+  margin-bottom: 3px;
+}
+
+body.obs .task {
+  padding: 3px 0;
+  cursor: default;
+}
+
+body.obs .name {
+  font-size: 12px;
+}
+
+body.obs .tags {
+  gap: 0 6px;
+  margin: 1px 0 0 2px;
+}
+
+body.obs .tag {
+  font-size: 10px;
+  gap: 4px;
+}
+
+body.obs .tag::before {
+  width: 6px;
+  height: 6px;
+}
