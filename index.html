@@ -39,6 +39,9 @@ document.addEventListener('alpine:init', () => {
     pickerPos: {x: 0, y: 0},
     newTagName: '',
     newTagColor: '#4c8dff',
+    copied: false,
+    pasteText: '',
+    pasteOpen: false,
 
     init() {
       this.$watch('board', v => {
@@ -51,6 +54,104 @@ document.addEventListener('alpine:init', () => {
 
     // derived
     tag(id) { return this.board.tags.find(t => t.id === id); },
+
+    // export / import
+    toText() {
+      const b = this.board;
+      const lines = ['# ' + (b.title || '').trim()];
+      for (const col of b.columns) {
+        lines.push('## ' + col.name);
+        for (const t of col.tasks) {
+          const tags = t.tags.map(id => (this.tag(id) || {}).name).filter(Boolean);
+          lines.push('- ' + t.name + (tags.length ? ' [' + tags.join(', ') + ']' : ''));
+        }
+      }
+      return lines.join('\n');
+    },
+    copyAll() {
+      const text = this.toText();
+      const done = () => { this.copied = true; setTimeout(() => this.copied = false, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => this.copyFallback(text));
+      } else {
+        this.copyFallback(text);
+      }
+    },
+    copyFallback(text) {
+      this.pasteText = text;
+      this.showPaste();
+      this.$nextTick(() => { const ta = this.$refs.pasteArea; ta.focus(); ta.select(); });
+    },
+    showPaste() {
+      if (!this.pasteOpen) { this.pasteOpen = true; this.$refs.pastedlg.showModal(); }
+    },
+    openPaste() {
+      this.pasteText = '';
+      this.showPaste();
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(t => { if (t && !this.pasteText) this.pasteText = t; }).catch(() => {});
+      }
+      this.$nextTick(() => this.$refs.pasteArea && this.$refs.pasteArea.focus());
+    },
+    applyPaste() {
+      const b = this.fromText(this.pasteText);
+      if (!b) return;
+      // keep tag ids/colors for names already present
+      const byName = {};
+      this.board.tags.forEach(t => byName[t.name.toLowerCase()] = t);
+      const palette = ['#4c8dff', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6', '#ec4899', '#84cc16'];
+      const tags = [];
+      b.tagNames.forEach((n, i) => {
+        const hit = byName[n.toLowerCase()];
+        if (hit) { if (!tags.includes(hit.id)) tags.push(hit.id); }
+        else {
+          const t = {id: uid(), name: n, color: palette[tags.length % palette.length]};
+          this.board.tags.push(t); byName[n.toLowerCase()] = t; tags.push(t.id);
+        }
+      });
+      this.board.title = b.title || this.board.title;
+      this.board.columns = b.columns.map(c => ({
+        name: c.name,
+        tasks: c.tasks.map(t => ({id: uid(), name: t.name, tags: t.tagNames.map(n => byName[n.toLowerCase()].id)}))
+      }));
+      this.pasteOpen = false;
+      this.$refs.pastedlg.close();
+      this.pasteText = '';
+    },
+    fromText(text) {
+      const lines = (text || '').replace(/\r/g, '').split('\n');
+      let title = null;
+      const columns = [];
+      const tagNames = [];
+      const addTagName = n => {
+        n = n.trim(); if (!n) return;
+        if (!tagNames.some(x => x.toLowerCase() === n.toLowerCase())) tagNames.push(n);
+        return n;
+      };
+      let cur = null;
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith('## ')) {
+          cur = {name: line.slice(3).trim() || 'Untitled', tasks: []};
+          columns.push(cur);
+        } else if (line.startsWith('#')) {
+          title = line.replace(/^#+/, '').trim();
+        } else if (line.startsWith('- ') || line.startsWith('* ')) {
+          if (!cur) { cur = {name: 'To do', tasks: []}; columns.push(cur); }
+          let body = line.slice(2).trim();
+          let tags = [];
+          const m = body.match(/^(.*?)\s*\[([^\]]*)\]\s*$/);
+          if (m) {
+            body = m[1].trim();
+            tags = m[2].split(',').map(addTagName).filter(Boolean);
+          }
+          if (body) cur.tasks.push({name: body, tagNames: tags});
+        }
+      }
+      if (!columns.length) return null;
+      return {title, columns, tagNames};
+    },
 
     // tasks
     del(ci, ti) { this.board.columns[ci].tasks.splice(ti, 1); },
@@ -139,7 +240,9 @@ document.addEventListener('alpine:init', () => {
 <div id="app">
   <header>
     <input id="title" x-model="board.title" spellcheck="false" :size="Math.max(6, board.title.length)">
-    <button id="tagsBtn" @click="$refs.tagdlg.showModal()">Tags</button>
+    <button class="hbtn" @click="copyAll()" :title="'Copy the whole board as text'" x-text="copied ? 'Copied' : 'Copy'"></button>
+    <button class="hbtn" @click="openPaste()" title="Paste a copied board">Paste</button>
+    <button class="hbtn" id="tagsBtn" @click="$refs.tagdlg.showModal()">Tags</button>
   </header>
 
   <div class="board">
@@ -191,6 +294,15 @@ document.addEventListener('alpine:init', () => {
     <button @click="addTag()">Add</button>
   </div>
   <div style="text-align:right;margin-top:10px"><button @click="$refs.tagdlg.close()">Close</button></div>
+</dialog>
+
+<dialog class="pasteDlg" x-ref="pastedlg" @close="pasteOpen = false">
+  <h3>Paste board</h3>
+  <textarea x-ref="pasteArea" x-model="pasteText" spellcheck="false" placeholder="# Board title&#10;## To do&#10;- Task one [Work]&#10;- Task two"></textarea>
+  <div class="dlgfoot">
+    <button @click="$refs.pastedlg.close()">Cancel</button>
+    <button class="primary" @click="applyPaste()" :disabled="!pasteText.trim()">Replace board</button>
+  </div>
 </dialog>
 
 <div class="picker" x-show="picker" x-cloak
